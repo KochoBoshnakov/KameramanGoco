@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kameraman Goço - Rezervasyon Takibi</title>
+<style>
+*{box-sizing:border-box}body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#f2f5f9;color:#18212f}
+header{background:#14283f;color:#fff;padding:22px 16px;text-align:center}header h1{margin:0;font-size:1.5rem}header p{margin:6px 0 0;color:#d4e1ef}
+main{max-width:850px;margin:20px auto;padding:0 14px}.panel{background:#fff;border-radius:14px;padding:18px;box-shadow:0 4px 18px #0001;margin-bottom:16px}
+label{display:block;font-weight:600;margin:12px 0 5px}input,textarea{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:9px;font:inherit}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:600px){.grid{grid-template-columns:1fr}}
+button{border:0;border-radius:9px;padding:12px 16px;font:inherit;font-weight:700;cursor:pointer;background:#1769aa;color:white;margin-top:14px}button.secondary{background:#64748b}button.danger{background:#b42318}
+.summary{display:flex;flex-wrap:wrap;gap:12px}.stat{background:#eaf3ff;border-radius:10px;padding:12px;flex:1;min-width:140px}.stat b{display:block;font-size:1.2rem}
+table{width:100%;border-collapse:collapse;margin-top:10px}th,td{text-align:left;padding:10px;border-bottom:1px solid #e5eaf0}th{font-size:.9rem;color:#475569}
+.small{color:#64748b;font-size:.9rem}.actions{display:flex;gap:8px;flex-wrap:wrap}
+</style></head><body>
+<header><h1>🎥 Kameraman Goço</h1><p>Çekim tarihi • Kaparo • Ödeme • Kalan tutar</p></header>
+<main>
+<section class="panel"><h2>Yeni kayıt</h2>
+<form id="form"><div class="grid">
+<div><label>Müşteri / isim</label><input id="name" required placeholder="Müşteri adı"></div>
+<div><label>Çekim tarihi</label><input id="date" type="date" required></div>
+<div><label>Toplam ücret (€)</label><input id="total" type="number" min="0" step="0.01" required placeholder="0"></div>
+<div><label>Kaparo / alınan (€)</label><input id="deposit" type="number" min="0" step="0.01" value="0"></div>
+</div><label>Not</label><textarea id="note" rows="2" placeholder="Adres, çekim türü veya not"></textarea>
+<button type="submit">Kaydı ekle</button></form></section>
+<section class="panel"><h2>Özet</h2><div class="summary"><div class="stat">Toplam iş<b id="count">0</b></div><div class="stat">Toplam ücret<b id="sum">0 €</b></div><div class="stat">Alınan kaparo<b id="paid">0 €</b></div><div class="stat">Kalan<b id="left">0 €</b></div></div></section>
+<section class="panel"><h2>Kayıtlar</h2><div id="records"></div><p class="small">Kayıtlar bu tarayıcıda saklanır. Tarayıcı verilerini silersen kayıtlar da silinebilir.</p><button class="secondary" onclick="exportCSV()">CSV olarak indir</button><button class="danger" onclick="clearAll()">Tüm kayıtları sil</button></section>
+</main>
+<script>
+let data=JSON.parse(localStorage.getItem('kameramanGocoRecords')||'[]');
+const fmt=n=>Number(n||0).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+function save(){localStorage.setItem('kameramanGocoRecords',JSON.stringify(data));render()}
+document.getElementById('form').addEventListener('submit',e=>{e.preventDefault();let total=+document.getElementById('total').value,deposit=+document.getElementById('deposit').value;if(deposit>total&&!confirm('Kaparo toplam ücretten fazla. Yine de ekleyelim mi?'))return;
+data.push({name:document.getElementById('name').value,date:document.getElementById('date').value,total,deposit,note:document.getElementById('note').value});save();e.target.reset();document.getElementById('deposit').value=0;});
+function remove(i){if(confirm('Bu kaydı silmek istiyor musunuz?')){data.splice(i,1);save()}}
+function render(){let total=data.reduce((s,r)=>s+r.total,0),paid=data.reduce((s,r)=>s+r.deposit,0);document.getElementById('count').textContent=data.length;document.getElementById('sum').textContent=fmt(total);document.getElementById('paid').textContent=fmt(paid);document.getElementById('left').textContent=fmt(total-paid);
+let el=document.getElementById('records');if(!data.length){el.innerHTML='<p>Henüz kayıt yok.</p>';return}el.innerHTML='<table><thead><tr><th>İsim</th><th>Tarih</th><th>Ücret</th><th>Alınan</th><th>Kalan</th><th></th></tr></thead><tbody>'+data.map((r,i)=>`<tr><td>${escapeHtml(r.name)}<br><span class="small">${escapeHtml(r.note||'')}</span></td><td>${r.date}</td><td>${fmt(r.total)}</td><td>${fmt(r.deposit)}</td><td><b>${fmt(r.total-r.deposit)}</b></td><td><button class="danger" onclick="remove(${i})">Sil</button></td></tr>`).join('')+'</tbody></table>'}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function clearAll(){if(confirm('Bütün kayıtlar silinsin mi?')){data=[];save()}}
+function exportCSV(){let rows=[['İsim','Tarih','Toplam','Kaparo','Kalan','Not'],...data.map(r=>[r.name,r.date,r.total,r.deposit,r.total-r.deposit,r.note])];let csv=rows.map(row=>row.map(x=>'"'+String(x??'').replace(/"/g,'""')+'"').join(';')).join('\n');let blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='kameraman-goco-kayitlar.csv';a.click();URL.revokeObjectURL(a.href)}
+render();
+</script></body></html>
